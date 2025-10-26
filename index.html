@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Water — Open App</title>
+  <style>
+    :root { --bg: #f5f7fb; --card:#ffffff; --accent:#0b74de; --muted:#556; }
+    body { margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Arial; background:var(--bg); color:var(--muted); display:flex; min-height:100vh; align-items:center; justify-content:center; }
+    .card { width:100%; max-width:760px; background:var(--card); border-radius:12px; box-shadow:0 8px 30px rgba(30,40,60,0.08); padding:28px; }
+    h1 { margin:0 0 6px; font-size:20px; color:#07325a; }
+    p.lead { margin:0 0 18px; color:#334155; line-height:1.45; }
+    .buttons { display:flex; gap:12px; flex-wrap:wrap; }
+    .btn { appearance:none; border:0; padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:600; background:var(--accent); color:#fff; box-shadow: 0 6px 18px rgba(11,116,222,0.14); }
+    .btn.secondary { background: transparent; color:var(--accent); border:1px solid rgba(11,116,222,0.14); box-shadow:none; }
+    .notice { margin-top:16px; color:#6b7280; font-size:14px; }
+    .status { margin-top:12px; font-weight:600; color:#0b74de; }
+    .fallback { margin-top:14px; padding:12px; border-radius:8px; background:#fff7ed; color:#92400e; display:none; }
+    footer { margin-top:18px; font-size:12px; color:#94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Smart Water Quality — Open App</h1>
+    <p class="lead">This page will attempt to open the Smart Water Android app on your device (package <code>com.smartwater.app</code>). If the app is not installed, you will remain on this page and can manually install or continue using the web interface.</p>
+
+    <div class="buttons">
+      <button id="openBtn" class="btn">Open App</button>
+      <button id="retryBtn" class="btn secondary">Try Again</button>
+    </div>
+
+    <div class="status" id="statusText">Waiting for user action…</div>
+
+    <div class="fallback" id="fallbackBox">
+      <strong>App not detected on this device.</strong>
+      <div style="margin-top:8px">You can install the app on your Android device or continue using this website. (No Play Store link provided.)</div>
+    </div>
+
+    <div class="notice">Works best on Android devices (Chrome). iOS browsers will not open Android apps. No Play Store redirect is included (per request).</div>
+
+    <footer>Tip: Use your phone and open this page in Chrome on Android for best results.</footer>
+  </div>
+
+<script>
+(function(){
+  const packageName = "com.smartwater.app"; // your android package
+  const customScheme = "myapp";            // custom scheme used in intent (app must handle it), optional
+  const deepPath = "/open";                // a path you may pass to the app (optional)
+
+  const openBtn = document.getElementById("openBtn");
+  const retryBtn = document.getElementById("retryBtn");
+  const statusText = document.getElementById("statusText");
+  const fallbackBox = document.getElementById("fallbackBox");
+
+  // Build an intent:// URL for Android Chrome
+  function buildIntentUrl() {
+    // Example: intent://open/path#Intent;scheme=myapp;package=com.smartwater.app;end
+    const path = deepPath.replace(/^\//,""); // remove leading slash
+    const hostless = "open/" + encodeURIComponent(path);
+    const intent = `intent://${hostless}#Intent;scheme=${customScheme};package=${packageName};end`;
+    return intent;
+  }
+
+  // Try to open the app (user click recommended)
+  function tryOpen() {
+    statusText.textContent = "Attempting to open the app...";
+    fallbackBox.style.display = "none";
+
+    // Only attempt using intent on Android/Chrome
+    const ua = navigator.userAgent || "";
+    const isAndroid = /Android/i.test(ua);
+    const isChrome = /Chrome/i.test(ua) && !/Edge|OPR|Edg\//i.test(ua);
+
+    // Timestamp to detect if app opened (best-effort)
+    const start = Date.now();
+
+    if (isAndroid && isChrome) {
+      // Use intent:// (works in Chrome on Android)
+      window.location = buildIntentUrl();
+    } else {
+      // Try custom scheme as a fallback (may be blocked in some browsers)
+      window.location = `${customScheme}://${deepPath}`;
+    }
+
+    // After a short delay, check if user still here -> assume app not opened
+    setTimeout(function(){
+      const elapsed = Date.now() - start;
+      // If still here, show fallback (this is best-effort; not 100% reliable)
+      if (elapsed < 2500) {
+        statusText.textContent = "Could not detect the app on this device.";
+        fallbackBox.style.display = "block";
+      } else {
+        statusText.textContent = "If your app opened, you're done. If not, try again.";
+      }
+    }, 1200);
+  }
+
+  // Attach handlers
+  openBtn.addEventListener("click", tryOpen);
+  retryBtn.addEventListener("click", tryOpen);
+
+  // Optional: automatically try opening when arriving on mobile devices (comment out if you prefer manual only)
+  // Auto only on Android to avoid iOS problems
+  (function autoTry() {
+    const ua = navigator.userAgent || "";
+    const isAndroid = /Android/i.test(ua);
+    if (isAndroid) {
+      // small delay to give page a moment to settle
+      setTimeout(tryOpen, 700);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
